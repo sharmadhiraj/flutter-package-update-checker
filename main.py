@@ -1,66 +1,96 @@
-#!/bin/env python
+#!/usr/bin/env python3
 
 import os
 import sys
 
 import requests
 import yaml
-from lxml import html
+from packaging.version import Version
+
+session = requests.Session()
 
 
-def get_latest_version(package):
-    print('Checking version of ' + package)
-    page = requests.get('https://pub.dev/packages/' + package)
-    tree = html.fromstring(page.content)
-    version_info = tree.xpath('/html/body/main/div[1]/div[1]/div/div/div/h1')
-    if len(version_info) == 0:
-        version_info = tree.xpath('/html/body/main/div[1]/div[2]/div/div/div/h1')
-    return version_info[0].text.split()[1]
+def print_green(msg):
+    print('\033[92m' + msg + '\033[0m')
 
 
-def get_file_name():
+def print_red(msg):
+    print('\033[91m' + msg + '\033[0m')
+
+
+def print_orange(msg):
+    print('\033[93m' + msg + '\033[0m')
+
+
+def resolve_pubspec_path():
     if len(sys.argv) > 1:
-        file_name = sys.argv[1]
-        if not file_name.endswith("pubspec.yaml"):
-            file_name = file_name.rstrip("/\\") + "/pubspec.yaml"
-        return file_name
-    else:
-        return os.path.join(os.getcwd(), "pubspec.yaml")
+        path = sys.argv[1]
+        if not path.endswith("pubspec.yaml"):
+            path = path.rstrip("/\\") + "/pubspec.yaml"
+        return path
+    return os.path.join(os.getcwd(), "pubspec.yaml")
 
 
-def get_packages(file_name):
+def load_dependencies(pubspec_path):
     try:
-        yaml_dict = yaml.load(open(file_name), Loader=yaml.FullLoader)
-        print("Checking packages of project : "+yaml_dict['name'])
-        return yaml_dict['dependencies']
+        with open(pubspec_path, "r") as f:
+            data = yaml.safe_load(f)
+        print(f"Project: {data.get('name', 'unknown')}")
+        return {
+            **data.get("dependencies", {}),
+            **data.get("dev_dependencies", {}),
+        }
     except (OSError, KeyError) as e:
-        print_red(file_name + " is not a pubspec.yaml file.")
+        print_red(f"Error reading {pubspec_path}: {e}")
         sys.exit(1)
 
 
-def print_green(text):
-    print('\033[94m' + text + '\033[0m')
+def fetch_latest_version(package):
+    print(f"Checking {package}...")
+    try:
+        r = session.get(f"https://pub.dev/api/packages/{package}", timeout=10)
+        r.raise_for_status()
+        return r.json()['latest']['version']
+    except requests.RequestException as e:
+        print_red(f"Failed to fetch {package}: {e}")
+        return None
 
 
-def print_red(text):
-    print('\033[91m' + text + '\033[0m')
+def is_simple_version(version):
+    return isinstance(version, str) and version != "any" and all(c not in version for c in "<>=~ ")
 
 
-def check_update(package, version):
-    latest_version = get_latest_version(package)
-    latest_version = latest_version.replace("^", "")
-    version = version.replace("^", "")
-    if latest_version == version:
-        print_green(version + " is latest version of " + package + ".")
-    else:
-        print_red("New version " + latest_version + " is available for " + package + ".")
+def compare_versions(package, current, latest):
+    current = current.lstrip("^")
+    latest = latest.lstrip("^")
+    try:
+        if Version(current) == Version(latest):
+            print_green(f"{package} is up to date ({current})")
+        else:
+            print_orange(f"{package} update available: {current} → {latest}")
+    except Exception as e:
+        print_red(f"Skipping {package} (invalid version: {e})")
 
+
+def check_package_update(package, version):
+    latest = fetch_latest_version(package)
+    if latest is None:
+        return
+    if not is_simple_version(version):
+        print_orange(f"{package} skipped (non-hosted or complex version: '{version}')")
+        return
+    compare_versions(package, version, latest)
 
 def main():
-    packages = get_packages(get_file_name())
-    packages.pop('flutter')
+    path = resolve_pubspec_path()
+    packages = load_dependencies(path)
+    packages.pop("flutter", None)
     for package, version in packages.items():
-        check_update(package, version)
+        if not isinstance(version, str):
+            print_red(f"Skipping {package} (non-hosted dependency)")
+            continue
+        check_package_update(package, version)
 
 
-main()
+if __name__ == "__main__":
+    main()
