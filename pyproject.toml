@@ -1,0 +1,21 @@
+[project]
+name = "flutter-package-update-checker"
+description = "Check which Flutter pubspec.yaml dependencies have a newer version on pub.dev."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dynamic = ["version"]
+dependencies = ["packaging", "PyYAML", "requests"]
+
+[project.scripts]
+flutter-package-update-checker = "flutter_package_update_checker.cli:main"
+
+[tool.setuptools]
+packages = ["flutter_package_update_checker"]
+
+[tool.setuptools.dynamic]
+version = { attr = "flutter_package_update_checker.__version__" }
+
+[tool.pytest.ini_options]
+addopts = "-m 'not live'"
+markers = ["live: hits the real pub.dev API, skipped by default"]
