@@ -1,0 +1,27 @@
+# Flutter Package Update Checker
+
+> Python CLI that reads a Flutter project's pubspec.yaml and reports which dependencies have a newer version on pub.dev.
+
+## When to use
+
+Use it when you want a quick, read-only report of outdated Flutter or Dart dependencies from a bare pubspec.yaml, or a CI check that fails on outdated packages.
+
+Not for: changing pubspec.yaml (use https://github.com/sharmadhiraj/flutter-package-upgrade-assistant), resolving or locking versions (use `flutter pub upgrade`).
+
+## Install
+
+    git clone https://github.com/sharmadhiraj/flutter-package-update-checker.git
+    pip install -r requirements.txt
+
+Python 3.10 or newer.
+
+## Usage
+
+    python main.py [project] [--no-dev] [--ignore a,b] [--json] [--fail-on-outdated] [--no-color]
+
+Statuses per package: up to date, update in range, update needs pubspec change, skipped, error. Exit codes: 0 ok, 1 outdated with --fail-on-outdated, 2 unreadable pubspec.
+
+## Links
+
+- [README](https://github.com/sharmadhiraj/flutter-package-update-checker/blob/master/README.md)
+- [Companion that applies updates](https://github.com/sharmadhiraj/flutter-package-upgrade-assistant)
