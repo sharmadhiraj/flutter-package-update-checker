@@ -1,0 +1,14 @@
+name: sample_app
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  provider: 6.1.5+1
+  fancy:
+    git: https://example.com/fancy.git
+  local_pkg:
+    path: ../local_pkg
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  lints: ">=2.0.0 <3.0.0"
